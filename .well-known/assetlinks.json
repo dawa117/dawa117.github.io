@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "de.dawa.remindme",
+      "sha256_cert_fingerprints": [
+        "C9:34:B9:D9:C4:3F:99:B4:E0:0E:8B:31:EF:02:BA:AE:94:2B:ED:10:02:F9:E0:12:29:C1:96:08:7C:AD:D5:87"
+      ]
+    }
+  }
+]

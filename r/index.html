@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aufgabe oder Liste für RemindMe</title>
+<meta property="og:title" content="📨 Für RemindMe">
+<meta property="og:description" content="Eine Aufgabe oder Liste – antippen zum Ansehen oder Übernehmen.">
+<!--
+  📨 RemindMe, Vormerkliste Nr. 32 (Quelle: dawa117/remindme, tools/link-seite, beschrieben in docs/link-seite.md).
+  Der Inhalt steht allein hinter dem „#“ im Link. Dieser Teil wird nie an einen Server geschickt – die Seite liest
+  ihn nur hier im Browser. Keine Schriften, keine Skripte von außen, kein Zähler.
+  Format Version 1: v=1 & k=a (Aufgabe) | k=l (Liste) & n=Von & t=Titel & f=Frist (JJJJ-MM-TT) & d=Notiz & i=Punkt …
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --card: #ffffff; --fg: #1c2430; --muted: #5b6573; --line: #dde2e8;
+    --accent: #3d6fb6; --on-accent: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12161c; --card: #1b2129; --fg: #e6e9ee; --muted: #9aa4b2; --line: #2c3440; --accent: #8fb3e8; --on-accent: #0f1a2a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 32px 16px 48px; }
+  .from { color: var(--muted); margin: 0 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  h1 { font-size: 1.35rem; line-height: 1.3; margin: 0; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); margin: 8px 0 0; }
+  .note { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  ul { margin: 12px 0 0; padding: 0; list-style: none; }
+  li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  li:first-child { border-top: 0; }
+  li::before { content: "☐  "; color: var(--muted); }
+  .actions { display: grid; gap: 12px; margin-top: 20px; }
+  a.button, button { display: block; width: 100%; text-align: center; font: inherit; font-weight: 600; padding: 14px 16px;
+    border-radius: 999px; text-decoration: none; cursor: pointer; }
+  a.button { background: var(--accent); color: var(--on-accent); border: 0; }
+  button { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .hint { color: var(--muted); font-size: 0.9rem; margin-top: 20px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="item" hidden>
+    <p class="from" id="from"></p>
+    <div class="card">
+      <h1 id="title"></h1>
+      <p class="meta" id="deadline" hidden></p>
+      <p class="note" id="note" hidden></p>
+      <ul id="items" hidden></ul>
+    </div>
+    <div class="actions">
+      <a class="button" id="open" href="#">In RemindMe übernehmen</a>
+      <button type="button" id="copy">Als Text kopieren</button>
+    </div>
+    <p class="hint">Ohne RemindMe einfach lesen oder kopieren. Diese Seite speichert nichts – alles steckt im Link.</p>
+  </section>
+  <section id="empty" hidden>
+    <h1>📨 Hier fehlt etwas</h1>
+    <p class="hint">Dieser Link ist leer oder unvollständig. Lass ihn dir am besten noch einmal schicken.</p>
+  </section>
+</main>
+<script>
+  (function () {
+    var query = location.hash.replace(/^#/, "");
+    var p = new URLSearchParams(query);
+    var kind = p.get("k");
+    var title = (p.get("t") || "").trim();
+    var items = p.getAll("i").map(function (s) { return s.trim(); }).filter(Boolean);
+    var valid = Number(p.get("v")) >= 1 && (kind === "a" || kind === "l") && (title || (kind === "l" && items.length));
+    if (!valid) { document.getElementById("empty").hidden = false; return; }
+
+    document.getElementById("item").hidden = false;
+    var from = (p.get("n") || "").trim();
+    var what = kind === "a" ? "📋 Aufgabe" : "📝 Liste";
+    document.title = (kind === "a" ? "Aufgabe: " : "Liste: ") + (title || "ohne Namen");
+    document.getElementById("from").textContent = from ? what + " von " + from : what;
+    document.getElementById("title").textContent = title || "Liste";
+
+    var lines = [(kind === "a" ? "📋 " : "📝 ") + (title || "Liste")];
+    var f = p.get("f");
+    if (kind === "a" && /^\d{4}-\d{2}-\d{2}$/.test(f || "")) {
+      var d = new Date(f + "T12:00:00");
+      var label = "Bis " + d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+      var el = document.getElementById("deadline");
+      el.textContent = label;
+      el.hidden = false;
+      lines.push(label);
+    }
+    var note = (p.get("d") || "").trim();
+    if (note) {
+      var n = document.getElementById("note");
+      n.textContent = note;
+      n.hidden = false;
+      lines.push(note);
+    }
+    if (kind === "l" && items.length) {
+      var ul = document.getElementById("items");
+      items.forEach(function (text) {
+        var li = document.createElement("li");
+        li.textContent = text;
+        ul.appendChild(li);
+        lines.push("☐ " + text);
+      });
+      ul.hidden = false;
+    }
+
+    // Öffnet RemindMe direkt (Android). Ohne RemindMe bleibt man einfach hier.
+    var back = encodeURIComponent(location.href);
+    document.getElementById("open").href =
+      "intent://r/?" + query + "#Intent;scheme=remindme;package=de.dawa.remindme;S.browser_fallback_url=" + back + ";end";
+
+    document.getElementById("copy").addEventListener("click", function () {
+      var button = this;
+      var text = lines.join("\n");
+      function done() { button.textContent = "Kopiert ✓"; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { window.prompt("Zum Kopieren:", text); });
+      } else {
+        window.prompt("Zum Kopieren:", text);
+      }
+    });
+  })();
+</script>
+</body>
+</html>
